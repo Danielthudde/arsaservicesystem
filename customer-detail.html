@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Customer details • Service System</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="container">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Service System</h1>
+        <div class="sub">Prototype (HTML/CSS)</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html"><span class="dot"></span>Dashboard</a>
+      <a href="orders.html"><span class="dot"></span>Orders</a>
+      <a href="order-detail.html"><span class="dot"></span>Order details</a>
+      <a href="customers.html"><span class="dot"></span>Customers</a>
+      <a href="contact.html"><span class="dot"></span>Contact</a>
+    </nav>
+
+    <div class="tip">
+      <strong>Tip:</strong> This is a prototype UI. Data is saved locally in your browser (localStorage).
+      Later you can connect it to the existing Python system/API.
+      <div class="footer-note">
+        <button class="btn ghost" id="resetDbBtn" title="Reset demo data">Reset demo data</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="globalSearch" placeholder="Search orders, customers, IDs..." />
+      </div>
+      <div class="badges">
+        <div class="badge">Last updated: <strong id="lastUpdated">—</strong></div>
+        <div class="badge">Environment: <strong>Prototype</strong></div>
+      </div>
+    </div>
+
+    
+<div class="grid">
+  <section class="card" id="custCard">
+    <div class="row">
+      <div>
+        <h2 id="custHeading">Customer</h2>
+        <div class="muted" id="custSub">Customer profile</div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="customers.html">Back to customers</a>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card" style="box-shadow:none">
+      <h3>Details</h3>
+      <div class="muted" id="custDetails">—</div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card" style="box-shadow:none">
+      <h3>Orders for this customer</h3>
+      <table class="table" aria-label="Orders for customer">
+        <thead>
+          <tr><th>Order</th><th>Status</th><th>Priority</th><th>Due</th><th></th></tr>
+        </thead>
+        <tbody id="custOrders"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="card">
+    <h2>Edit customer</h2>
+
+    <form class="form" id="editCustForm">
+      <div class="field">
+        <label>Name</label>
+        <input id="eName" required />
+      </div>
+
+      <div class="split">
+        <div class="field">
+          <label>Email</label>
+          <input id="eEmail" type="email" />
+        </div>
+        <div class="field">
+          <label>Phone</label>
+          <input id="ePhone" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Org no</label>
+        <input id="eOrg" />
+      </div>
+
+      <div class="field">
+        <label>Address</label>
+        <input id="eAddress" />
+      </div>
+
+      <div class="field">
+        <label>Notes</label>
+        <textarea id="eNotes"></textarea>
+      </div>
+
+      <div class="actions" style="justify-content:flex-end">
+        <button type="button" class="btn" id="deleteBtn">Delete</button>
+        <button type="submit" class="btn primary">Save (prototype)</button>
+      </div>
+
+      <div class="notice">Delete will also detach orders (orders stay, but customer becomes “Unknown”).</div>
+    </form>
+  </aside>
+</div>
+
+
+  </main>
+</div>
+<script type="module">
+  import { ensureDB, wireLayout } from './js/common.js';
+  ensureDB();
+  wireLayout();
+</script>
+
+<script type="module">
+  import { ensureDB, updateDB } from './js/common.js';
+  import { qs, escapeHTML, humanDate, statusClass, priorityClass, toast } from './js/utils.js';
+
+  let db = ensureDB();
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+
+  function getCustomer(){
+    return db.customers.find(c=>c.id===id) || null;
+  }
+
+  function render(){
+    const c = getCustomer();
+    if(!c){
+      qs('#custCard').innerHTML = `<h2>Customer not found</h2><div class="muted">Open the Customers page and pick a customer.</div>`;
+      qs('#editCustForm').style.display='none';
+      return;
+    }
+    qs('#custHeading').textContent = c.name;
+    qs('#custSub').textContent = c.id;
+
+    const details = [
+      c.email ? `Email: <a style="text-decoration:underline" href="mailto:${escapeHTML(c.email)}">${escapeHTML(c.email)}</a>` : null,
+      c.phone ? `Phone: ${escapeHTML(c.phone)}` : null,
+      c.orgNo ? `Org no: ${escapeHTML(c.orgNo)}` : null,
+      c.address ? `Address: ${escapeHTML(c.address)}` : null,
+      c.notes ? `Notes: ${escapeHTML(c.notes)}` : null,
+    ].filter(Boolean).join("<br/>") || "—";
+
+    qs('#custDetails').innerHTML = details;
+
+    const orders = db.orders.filter(o=>o.customerId===c.id).sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+    qs('#custOrders').innerHTML = orders.length ? orders.map(o=>`
+      <tr>
+        <td><strong>${escapeHTML(o.id)}</strong><div class="muted">${escapeHTML(o.title||'')}</div></td>
+        <td><span class="pill ${statusClass(o.status)}"><span class="mini-dot"></span>${escapeHTML(o.status)}</span></td>
+        <td><span class="pill ${priorityClass(o.priority)}"><span class="mini-dot"></span>${escapeHTML(o.priority)}</span></td>
+        <td>${escapeHTML(humanDate(o.dueDate))}</td>
+        <td style="text-align:right"><a class="btn" href="order-detail.html?id=${encodeURIComponent(o.id)}">Open</a></td>
+      </tr>
+    `).join('') : `<tr><td colspan="5" class="muted">No orders for this customer</td></tr>`;
+
+    qs('#eName').value = c.name || "";
+    qs('#eEmail').value = c.email || "";
+    qs('#ePhone').value = c.phone || "";
+    qs('#eOrg').value = c.orgNo || "";
+    qs('#eAddress').value = c.address || "";
+    qs('#eNotes').value = c.notes || "";
+  }
+
+  render();
+
+  qs('#editCustForm').addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const c = getCustomer();
+    if(!c) return;
+
+    const patch = {
+      name: qs('#eName').value.trim(),
+      email: qs('#eEmail').value.trim(),
+      phone: qs('#ePhone').value.trim(),
+      orgNo: qs('#eOrg').value.trim(),
+      address: qs('#eAddress').value.trim(),
+      notes: qs('#eNotes').value.trim(),
+    };
+
+    db = updateDB((d)=>{
+      const idx = d.customers.findIndex(x=>x.id===c.id);
+      if(idx>=0) d.customers[idx] = { ...d.customers[idx], ...patch };
+      return d;
+    });
+
+    toast('Customer saved');
+    render();
+  });
+
+  qs('#deleteBtn').addEventListener('click', ()=>{
+    const c = getCustomer();
+    if(!c) return;
+    if(!confirm(`Delete customer "${c.name}"?`)) return;
+
+    db = updateDB((d)=>{
+      d.customers = d.customers.filter(x=>x.id!==c.id);
+      d.orders = d.orders.map(o=> o.customerId===c.id ? { ...o, customerId: null } : o);
+      return d;
+    });
+    toast('Customer deleted');
+    location.href = 'customers.html';
+  });
+</script>
+
+</body>
+</html>

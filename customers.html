@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Customers • Service System</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="container">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Service System</h1>
+        <div class="sub">Prototype (HTML/CSS)</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html"><span class="dot"></span>Dashboard</a>
+      <a href="orders.html"><span class="dot"></span>Orders</a>
+      <a href="order-detail.html"><span class="dot"></span>Order details</a>
+      <a href="customers.html"><span class="dot"></span>Customers</a>
+      <a href="contact.html"><span class="dot"></span>Contact</a>
+    </nav>
+
+    <div class="tip">
+      <strong>Tip:</strong> This is a prototype UI. Data is saved locally in your browser (localStorage).
+      Later you can connect it to the existing Python system/API.
+      <div class="footer-note">
+        <button class="btn ghost" id="resetDbBtn" title="Reset demo data">Reset demo data</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="globalSearch" placeholder="Search orders, customers, IDs..." />
+      </div>
+      <div class="badges">
+        <div class="badge">Last updated: <strong id="lastUpdated">—</strong></div>
+        <div class="badge">Environment: <strong>Prototype</strong></div>
+      </div>
+    </div>
+
+    
+<div class="grid">
+  <section class="card">
+    <div class="row">
+      <div>
+        <h2>Customers</h2>
+        <div class="muted">Manage customer list</div>
+      </div>
+      <div class="actions">
+        <div class="pill"><span class="mini-dot"></span>Stored locally</div>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <table class="table" aria-label="Customers table">
+      <thead>
+        <tr>
+          <th>Customer</th><th>Email</th><th>Phone</th><th>Org no</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="custTbody"></tbody>
+    </table>
+  </section>
+
+  <aside class="card">
+    <h2>Add customer</h2>
+    <div class="muted">Creates a new customer</div>
+    <div style="height:10px"></div>
+
+    <form class="form" id="addCustomerForm">
+      <div class="field">
+        <label>Name</label>
+        <input id="cName" required placeholder="e.g. Nordic Tools AB" />
+      </div>
+
+      <div class="split">
+        <div class="field">
+          <label>Email</label>
+          <input id="cEmail" type="email" placeholder="name@company.com" />
+        </div>
+        <div class="field">
+          <label>Phone</label>
+          <input id="cPhone" placeholder="+46 ..." />
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="field">
+          <label>Org no</label>
+          <input id="cOrg" placeholder="556xxx-xxxx" />
+        </div>
+        <div class="field">
+          <label>Customer ID</label>
+          <input id="cId" placeholder="Leave blank to auto-generate" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Address</label>
+        <input id="cAddress" placeholder="Street, zip, city" />
+      </div>
+
+      <div class="field">
+        <label>Notes</label>
+        <textarea id="cNotes" placeholder="Internal notes..."></textarea>
+      </div>
+
+      <div class="actions" style="justify-content:flex-end">
+        <button type="submit" class="btn primary">Save (prototype)</button>
+      </div>
+
+      <div class="notice">Tip: Click a customer row to open details.</div>
+    </form>
+  </aside>
+</div>
+
+
+  </main>
+</div>
+<script type="module">
+  import { ensureDB, wireLayout } from './js/common.js';
+  ensureDB();
+  wireLayout();
+</script>
+
+<script type="module">
+  import { ensureDB, updateDB } from './js/common.js';
+  import { qs, escapeHTML, toast } from './js/utils.js';
+  import { uid } from './js/storage.js';
+
+  let db = ensureDB();
+
+  function render(){
+    const rows = [...db.customers]
+      .sort((a,b)=> a.name.localeCompare(b.name))
+      .map(c=>`
+        <tr data-id="${escapeHTML(c.id)}" style="cursor:pointer">
+          <td><strong>${escapeHTML(c.name)}</strong><div class="muted">${escapeHTML(c.id)}</div></td>
+          <td>${escapeHTML(c.email||'—')}</td>
+          <td>${escapeHTML(c.phone||'—')}</td>
+          <td>${escapeHTML(c.orgNo||'—')}</td>
+          <td style="text-align:right"><a class="btn" href="customer-detail.html?id=${encodeURIComponent(c.id)}">Open</a></td>
+        </tr>
+      `).join('');
+
+    qs('#custTbody').innerHTML = rows || `<tr><td colspan="5" class="muted">No customers</td></tr>`;
+
+    qs('#custTbody').querySelectorAll('tr[data-id]').forEach(tr=>{
+      tr.addEventListener('click', (e)=>{
+        if((e.target).closest('a')) return;
+        const id = tr.getAttribute('data-id');
+        location.href = `customer-detail.html?id=${encodeURIComponent(id)}`;
+      });
+    });
+  }
+
+  render();
+
+  qs('#addCustomerForm').addEventListener('submit', (e)=>{
+    e.preventDefault();
+
+    const idInput = qs('#cId').value.trim();
+    const id = idInput || uid('CUST');
+
+    const customer = {
+      id,
+      name: qs('#cName').value.trim(),
+      email: qs('#cEmail').value.trim(),
+      phone: qs('#cPhone').value.trim(),
+      address: qs('#cAddress').value.trim(),
+      orgNo: qs('#cOrg').value.trim(),
+      notes: qs('#cNotes').value.trim()
+    };
+
+    // basic duplicate check
+    if(db.customers.some(c=>c.id===id)){
+      toast('That customer ID already exists');
+      return;
+    }
+
+    db = updateDB((d)=>{ d.customers.push(customer); return d; });
+    toast(`Customer added: ${customer.name}`);
+    (e.target).reset();
+    render();
+  });
+</script>
+
+</body>
+</html>

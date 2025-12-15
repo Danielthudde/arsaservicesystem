@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard • Service System</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="container">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Service System</h1>
+        <div class="sub">Prototype (HTML/CSS)</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html"><span class="dot"></span>Dashboard</a>
+      <a href="orders.html"><span class="dot"></span>Orders</a>
+      <a href="order-detail.html"><span class="dot"></span>Order details</a>
+      <a href="customers.html"><span class="dot"></span>Customers</a>
+      <a href="contact.html"><span class="dot"></span>Contact</a>
+    </nav>
+
+    <div class="tip">
+      <strong>Tip:</strong> This is a prototype UI. Data is saved locally in your browser (localStorage).
+      Later you can connect it to the existing Python system/API.
+      <div class="footer-note">
+        <button class="btn ghost" id="resetDbBtn" title="Reset demo data">Reset demo data</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="globalSearch" placeholder="Search orders, customers, IDs..." />
+      </div>
+      <div class="badges">
+        <div class="badge">Last updated: <strong id="lastUpdated">—</strong></div>
+        <div class="badge">Environment: <strong>Prototype</strong></div>
+      </div>
+    </div>
+
+    
+<div class="card">
+  <div class="row">
+    <div>
+      <h2>Dashboard</h2>
+      <div class="muted">Overview of orders and customers</div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="customers.html">Add customer</a>
+      <a class="btn primary" href="orders.html">Create order</a>
+    </div>
+  </div>
+
+  <div style="height:14px"></div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="value" id="kpiOpen">0</div>
+      <div class="label">Open orders</div>
+    </div>
+    <div class="kpi">
+      <div class="value" id="kpiInProgress">0</div>
+      <div class="label">In progress</div>
+    </div>
+    <div class="kpi">
+      <div class="value" id="kpiCustomers">0</div>
+      <div class="label">Customers</div>
+    </div>
+  </div>
+
+  <div style="height:18px"></div>
+
+  <h3>Recent orders</h3>
+  <table class="table" aria-label="Recent orders">
+    <thead>
+      <tr>
+        <th>Order</th><th>Customer</th><th>Status</th><th>Priority</th><th>Due</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="recentOrders"></tbody>
+  </table>
+</div>
+
+
+  </main>
+</div>
+<script type="module">
+  import { ensureDB, wireLayout } from './js/common.js';
+  ensureDB();
+  wireLayout();
+</script>
+
+<script type="module">
+  import { ensureDB } from './js/common.js';
+  import { qs, escapeHTML, humanDate, statusClass, priorityClass } from './js/utils.js';
+
+  const db = ensureDB();
+
+  const open = db.orders.filter(o => o.status === 'Open').length;
+  const inProg = db.orders.filter(o => o.status === 'In progress').length;
+  qs('#kpiOpen').textContent = open;
+  qs('#kpiInProgress').textContent = inProg;
+  qs('#kpiCustomers').textContent = db.customers.length;
+
+  const byCreated = [...db.orders].sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt)).slice(0,6);
+  const custById = Object.fromEntries(db.customers.map(c=>[c.id,c]));
+  const rows = byCreated.map(o=>{
+    const cust = custById[o.customerId];
+    return `
+      <tr>
+        <td><strong>${escapeHTML(o.id)}</strong><div class="muted">${escapeHTML(o.title||'')}</div></td>
+        <td>${escapeHTML(cust?.name||'—')}</td>
+        <td><span class="pill ${statusClass(o.status)}"><span class="mini-dot"></span>${escapeHTML(o.status)}</span></td>
+        <td><span class="pill ${priorityClass(o.priority)}"><span class="mini-dot"></span>${escapeHTML(o.priority)}</span></td>
+        <td>${escapeHTML(humanDate(o.dueDate))}</td>
+        <td style="text-align:right"><a class="btn" href="order-detail.html?id=${encodeURIComponent(o.id)}">Open</a></td>
+      </tr>`;
+  }).join('');
+  qs('#recentOrders').innerHTML = rows || `<tr><td colspan="6" class="muted">No orders yet</td></tr>`;
+</script>
+
+</body>
+</html>
